@@ -4,6 +4,7 @@ const axios = require('axios');
 const chalk = require('chalk');
 const https = require('https');
 const { fetchTopCoins, fetchGainers, fetchLosers, fetchGlobalInfo, fetchTrendingCoins} = require('./utils/coinGecko');
+const { escapeHtml } = require('./utils/escapeHtml');
 const { fetchSpotPrice, fetchPriceChange, getCoinName, getCurrentTime } = require('./utils/fetchPriceInfo');
 
 function timestamp() {
@@ -36,6 +37,7 @@ bot.telegram.getMe().then((info) => {
 
 bot.start(async (ctx) => {
   const fullName = [ctx.from.first_name, ctx.from.last_name].filter(Boolean).join(' ') || 'User';
+  const safeName = escapeHtml(fullName);
 
   try {
     const photos = await ctx.telegram.getUserProfilePhotos(botInfo.id, { limit: 1 });
@@ -44,7 +46,7 @@ bot.start(async (ctx) => {
       const file_id = photos.photos[0][0].file_id;
 
       await ctx.replyWithPhoto(file_id, {
-        caption: `🚀 <b>Welcome to Crypto Convert Bot <b>${fullName}</b>!</b>\n\nPlease select an option below.`,
+        caption: `🚀 <b>Welcome to Crypto Convert Bot ${safeName}!</b>\n\nPlease select an option below.`,
         parse_mode: 'HTML',
         ...Markup.inlineKeyboard([
           [Markup.button.callback('📚 Help', 'show_help')],
@@ -53,7 +55,7 @@ bot.start(async (ctx) => {
       });
     } else {
       await ctx.replyWithHTML(
-        `🚀 <b>Welcome to Crypto Convert Bot <b>${fullName}</b>!</b>\n\nPlease select an option below.`,
+        `🚀 <b>Welcome to Crypto Convert Bot ${safeName}!</b>\n\nPlease select an option below.`,
         Markup.inlineKeyboard([
           [Markup.button.callback('📚 Help', 'show_help')],
           [Markup.button.url('🐞 Report Bug', 'https://t.me/xiaogarpu')]
@@ -78,6 +80,11 @@ bot.command('conv', async (ctx) => {
   const amount = parseFloat(amountInput);
   const from = fromInput.toUpperCase();
   const to = toInput.toUpperCase();
+
+  if (!/^[A-Z0-9]{2,10}$/.test(from) || !/^[A-Z0-9]{2,10}$/.test(to)) {
+    logWarn('Invalid currency code.');
+    return ctx.reply('Currency codes must be letters or numbers only.\nExample: /conv 1000 usd btc');
+  }
 
   if (isNaN(amount) || amount <= 0) {
     logWarn('Wrong number.');
